@@ -1,3 +1,31 @@
+# GameHub 游戏化激励平台
+
+## 技术栈
+- Next.js 16 (App Router) + TypeScript + Tailwind CSS v4
+- shadcn/ui 组件库 + Zustand 状态管理
+- Mock 数据（无后端）
+
+## 项目结构
+- `src/app/login/` — 登录页
+- `src/app/(main)/dashboard/` — 个人主页（段位、KPI、积分、任务）
+- `src/app/(main)/leaderboard/` — 排行榜
+- `src/app/(main)/tasks/` — 任务悬赏池
+- `src/app/(main)/shop/` — 兑换商店
+- `src/app/(main)/admin/` — 管理后台（tasks/kpi/points/shop）
+- `src/stores/` — Zustand stores（auth, task, points, shop）
+- `src/mock/` — Mock 数据
+- `src/lib/types.ts` — 类型定义
+- `src/lib/constants.ts` — 段位体系、难度等级常量
+
+## 段位体系
+- 青铜 0-999 (#CD7F32) | 白银 1000-2999 (#C0C0C0) | 黄金 3000-5999 (#FFD700) | 钻石 6000-9999 (#B9F2FF)
+
+## 测试账号
+- 管理员: admin / admin123
+- 员工: 张三 / 123456
+
+---
+
 <!-- dev-manager:start -->
 ## 端口管理（Dev Manager）
 
