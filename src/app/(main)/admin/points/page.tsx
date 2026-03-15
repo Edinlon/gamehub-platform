@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { usePointsStore } from '@/stores/points-store'
+import { useAuthStore } from '@/stores/auth-store'
 import { mockUsers } from '@/mock/users'
 import { formatDate } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -30,16 +31,22 @@ const employees = mockUsers.filter(u => u.role === 'employee')
 
 export default function AdminPointsPage() {
   const { records, addRecord } = usePointsStore()
+  const updateUserPoints = useAuthStore(s => s.updateUserPoints)
 
   const [userId, setUserId] = useState('')
   const [adjustType, setAdjustType] = useState<'add' | 'deduct'>('add')
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
+  const [formError, setFormError] = useState('')
 
   const getUserName = (id: string) => mockUsers.find(u => u.id === id)?.name ?? id
 
   const handleSubmit = () => {
-    if (!userId || !amount || !reason) return
+    if (!userId || !amount || !reason) {
+      setFormError('请填写所有必填项')
+      return
+    }
+    setFormError('')
     const finalAmount = adjustType === 'deduct' ? -Math.abs(Number(amount)) : Math.abs(Number(amount))
     addRecord({
       id: `p-adj-${Date.now()}`,
@@ -48,6 +55,7 @@ export default function AdminPointsPage() {
       reason: `[管理员调整] ${reason}`,
       createdAt: new Date().toISOString(),
     })
+    updateUserPoints(userId, finalAmount)
     setUserId('')
     setAmount('')
     setReason('')
@@ -68,7 +76,9 @@ export default function AdminPointsPage() {
               <Label>选择员工 *</Label>
               <Select value={userId} onValueChange={v => setUserId(v ?? '')}>
                 <SelectTrigger className="bg-gray-800 border-white/10">
-                  <SelectValue placeholder="选择员工" />
+                  <SelectValue placeholder="选择员工">
+                    {userId ? `${employees.find(u => u.id === userId)?.name} - ${employees.find(u => u.id === userId)?.department}` : undefined}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent className="bg-gray-800 border-white/10">
                   {employees.map(u => (
@@ -81,7 +91,7 @@ export default function AdminPointsPage() {
               <Label>调整类型</Label>
               <Select value={adjustType} onValueChange={v => setAdjustType(v as 'add' | 'deduct')}>
                 <SelectTrigger className="bg-gray-800 border-white/10">
-                  <SelectValue />
+                  <SelectValue>{adjustType === 'add' ? '加分' : '扣分'}</SelectValue>
                 </SelectTrigger>
                 <SelectContent className="bg-gray-800 border-white/10">
                   <SelectItem value="add">加分</SelectItem>
@@ -98,6 +108,9 @@ export default function AdminPointsPage() {
             <Label>调整原因 *</Label>
             <Textarea value={reason} onChange={e => setReason(e.target.value)} placeholder="请输入调整原因" className="bg-gray-800 border-white/10" />
           </div>
+          {formError && (
+            <p className="text-sm text-red-400 text-center">{formError}</p>
+          )}
           <Button
             onClick={handleSubmit}
             className={adjustType === 'deduct' ? 'w-full bg-red-600 hover:bg-red-700' : 'w-full bg-purple-600 hover:bg-purple-700'}

@@ -58,7 +58,7 @@ const itemGradients: Record<string, string> = {
 }
 
 export default function ShopPage() {
-  const { currentUser } = useAuthStore()
+  const { currentUser, updateUserPoints } = useAuthStore()
   const { items, redeemRecords, redeemItem } = useShopStore()
   const { addRecord } = usePointsStore()
 
@@ -77,8 +77,8 @@ export default function ShopPage() {
 
     const success = redeemItem(currentUser.id, selectedItem)
     if (success) {
-      // Deduct points from user
-      currentUser.points -= selectedItem.pointsCost
+      // Deduct points from user via store
+      updateUserPoints(currentUser.id, -selectedItem.pointsCost)
 
       // Add points record
       addRecord({

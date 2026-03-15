@@ -96,8 +96,8 @@ export function Sidebar() {
             size="icon"
             className="h-8 w-8 text-gray-500 hover:text-gray-300"
             onClick={() => {
-              logout()
               router.push('/login')
+              setTimeout(() => logout(), 100)
             }}
           >
             <LogOut className="h-4 w-4" />

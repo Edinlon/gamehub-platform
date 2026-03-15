@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useTaskStore } from '@/stores/task-store'
 import { usePointsStore } from '@/stores/points-store'
+import { useAuthStore } from '@/stores/auth-store'
 import { mockUsers } from '@/mock/users'
 import { DIFFICULTY_CONFIG } from '@/lib/constants'
 import { formatDate } from '@/lib/utils'
@@ -47,6 +48,7 @@ const statusConfig: Record<string, { label: string; variant: 'default' | 'second
 export default function AdminTasksPage() {
   const { tasks, addTask, reviewTask } = useTaskStore()
   const { addRecord } = usePointsStore()
+  const updateUserPoints = useAuthStore(s => s.updateUserPoints)
   const [createOpen, setCreateOpen] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(false)
   const [reviewingTask, setReviewingTask] = useState<Task | null>(null)
@@ -105,6 +107,7 @@ export default function AdminTasksPage() {
         reason: `任务完成奖励：${reviewingTask.title}`,
         createdAt: new Date().toISOString(),
       })
+      updateUserPoints(reviewingTask.claimedBy, reviewingTask.points)
     }
     setReviewOpen(false)
     setReviewingTask(null)
@@ -195,7 +198,7 @@ export default function AdminTasksPage() {
                 <Label>难度</Label>
                 <Select value={difficulty} onValueChange={v => setDifficulty(v as TaskDifficulty)}>
                   <SelectTrigger className="bg-gray-800 border-white/10">
-                    <SelectValue />
+                    <SelectValue>{DIFFICULTY_CONFIG[difficulty].label}</SelectValue>
                   </SelectTrigger>
                   <SelectContent className="bg-gray-800 border-white/10">
                     {Object.entries(DIFFICULTY_CONFIG).map(([key, conf]) => (

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { usePointsStore } from '@/stores/points-store'
+import { useAuthStore } from '@/stores/auth-store'
 import { mockUsers } from '@/mock/users'
 import { formatDate } from '@/lib/utils'
 import { KPIRecord } from '@/lib/types'
@@ -30,12 +31,14 @@ const employees = mockUsers.filter(u => u.role === 'employee')
 
 export default function AdminKPIPage() {
   const { kpiRecords, addKPIRecord, addRecord } = usePointsStore()
+  const updateUserPoints = useAuthStore(s => s.updateUserPoints)
 
   const [userId, setUserId] = useState('')
   const [metric, setMetric] = useState('')
   const [period, setPeriod] = useState('')
   const [target, setTarget] = useState('')
   const [actual, setActual] = useState('')
+  const [formError, setFormError] = useState('')
 
   const targetNum = Number(target)
   const actualNum = Number(actual)
@@ -44,7 +47,11 @@ export default function AdminKPIPage() {
   const getUserName = (id: string) => mockUsers.find(u => u.id === id)?.name ?? id
 
   const handleSubmit = () => {
-    if (!userId || !metric || !period || !target || !actual) return
+    if (!userId || !metric || !period || !target || !actual) {
+      setFormError('请填写所有必填项')
+      return
+    }
+    setFormError('')
     const record: KPIRecord = {
       id: `kpi-${Date.now()}`,
       userId,
@@ -66,6 +73,7 @@ export default function AdminKPIPage() {
         reason: `KPI 绩效奖励：${metric}（${period}，得分 ${score}）`,
         createdAt: new Date().toISOString(),
       })
+      updateUserPoints(userId, bonusPoints)
     }
 
     setUserId('')
@@ -90,7 +98,9 @@ export default function AdminKPIPage() {
               <Label>选择员工 *</Label>
               <Select value={userId} onValueChange={v => setUserId(v ?? '')}>
                 <SelectTrigger className="bg-gray-800 border-white/10">
-                  <SelectValue placeholder="选择员工" />
+                  <SelectValue placeholder="选择员工">
+                    {userId ? `${employees.find(u => u.id === userId)?.name} - ${employees.find(u => u.id === userId)?.department}` : undefined}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent className="bg-gray-800 border-white/10">
                   {employees.map(u => (
@@ -129,6 +139,9 @@ export default function AdminKPIPage() {
             </div>
           )}
 
+          {formError && (
+            <p className="text-sm text-red-400 text-center">{formError}</p>
+          )}
           <Button onClick={handleSubmit} className="w-full bg-purple-600 hover:bg-purple-700">
             提交 KPI 记录
           </Button>

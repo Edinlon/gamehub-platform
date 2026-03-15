@@ -195,7 +195,7 @@ export default function AdminShopPage() {
               <Label>分类</Label>
               <Select value={category} onValueChange={v => setCategory(v as ShopItemCategory)}>
                 <SelectTrigger className="bg-gray-800 border-white/10">
-                  <SelectValue />
+                  <SelectValue>{category === 'physical' ? '实物' : '虚拟'}</SelectValue>
                 </SelectTrigger>
                 <SelectContent className="bg-gray-800 border-white/10">
                   <SelectItem value="physical">实物</SelectItem>
@@ -240,7 +240,7 @@ export default function AdminShopPage() {
               <Label>分类</Label>
               <Select value={category} onValueChange={v => setCategory(v as ShopItemCategory)}>
                 <SelectTrigger className="bg-gray-800 border-white/10">
-                  <SelectValue />
+                  <SelectValue>{category === 'physical' ? '实物' : '虚拟'}</SelectValue>
                 </SelectTrigger>
                 <SelectContent className="bg-gray-800 border-white/10">
                   <SelectItem value="physical">实物</SelectItem>
