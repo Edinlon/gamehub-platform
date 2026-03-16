@@ -1,14 +1,14 @@
 'use client'
 
+import { useState } from 'react'
 import { mockUsers } from '@/mock/users'
 import { useAuthStore } from '@/stores/auth-store'
 import { getTier } from '@/lib/constants'
-import { formatPoints } from '@/lib/utils'
-import { cn } from '@/lib/utils'
+import { formatPoints, cn } from '@/lib/utils'
 import { Card, CardContent } from '@/components/ui/card'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
-import { Trophy, Crown, Medal } from 'lucide-react'
+import { Trophy, Crown, Medal, Flame, Calendar } from 'lucide-react'
 import {
   Table,
   TableBody,
@@ -24,12 +24,19 @@ const rankIcons = [
   { icon: Medal, color: 'text-amber-600', bg: 'from-amber-600/20 to-amber-800/10', border: 'border-amber-600/40' },
 ]
 
+type TabType = 'weekly' | 'total'
+
 export default function LeaderboardPage() {
   const currentUser = useAuthStore((s) => s.currentUser)
+  const [tab, setTab] = useState<TabType>('weekly')
 
-  const rankedUsers = mockUsers
-    .filter((u) => u.role === 'employee')
-    .sort((a, b) => b.totalPointsEarned - a.totalPointsEarned)
+  const employees = mockUsers.filter((u) => u.role === 'employee')
+
+  const weeklyRanked = [...employees].sort((a, b) => b.weeklyPoints - a.weeklyPoints)
+  const totalRanked = [...employees].sort((a, b) => b.totalPointsEarned - a.totalPointsEarned)
+
+  const rankedUsers = tab === 'weekly' ? weeklyRanked : totalRanked
+  const getPoints = (u: typeof employees[0]) => tab === 'weekly' ? u.weeklyPoints : u.totalPointsEarned
 
   const top3 = rankedUsers.slice(0, 3)
   const rest = rankedUsers.slice(3)
@@ -59,7 +66,46 @@ export default function LeaderboardPage() {
             </p>
           </div>
         </div>
+
+        {/* Tab toggle */}
+        <div className="flex rounded-lg border border-gray-700 bg-gray-800/50 p-0.5">
+          <button
+            className={cn(
+              'flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-md transition-colors',
+              tab === 'weekly' ? 'bg-gradient-to-r from-orange-500/20 to-amber-500/20 text-orange-300 border border-orange-500/30' : 'text-gray-400 hover:text-gray-200'
+            )}
+            onClick={() => setTab('weekly')}
+          >
+            <Flame className="h-4 w-4" />
+            周排行
+          </button>
+          <button
+            className={cn(
+              'flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-md transition-colors',
+              tab === 'total' ? 'bg-gradient-to-r from-purple-500/20 to-cyan-500/20 text-purple-300 border border-purple-500/30' : 'text-gray-400 hover:text-gray-200'
+            )}
+            onClick={() => setTab('total')}
+          >
+            <Calendar className="h-4 w-4" />
+            总排行
+          </button>
+        </div>
       </div>
+
+      {/* Weekly banner */}
+      {tab === 'weekly' && (
+        <div className="rounded-xl border border-orange-500/30 bg-gradient-to-r from-orange-500/10 to-amber-500/10 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <Flame className="h-6 w-6 text-orange-400" />
+            <div>
+              <p className="text-sm font-semibold text-orange-300">本周赛季进行中</p>
+              <p className="text-xs text-gray-400 mt-0.5">
+                每周一重置 · 周冠军额外获得 200 积分奖励
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Top 3 Podium */}
       <div className="grid grid-cols-3 gap-4 items-end">
@@ -69,6 +115,7 @@ export default function LeaderboardPage() {
           const tier = getTier(user.totalPointsEarned)
           const isCenter = displayIndex === 1
           const RankIcon = rankConfig.icon
+          const pts = getPoints(user)
 
           return (
             <Card
@@ -82,15 +129,12 @@ export default function LeaderboardPage() {
               )}
             >
               <CardContent className="flex flex-col items-center gap-3 px-3">
-                {/* Rank icon */}
                 <RankIcon
                   className={cn(
                     rankConfig.color,
                     isCenter ? 'h-10 w-10' : 'h-7 w-7'
                   )}
                 />
-
-                {/* Avatar */}
                 <Avatar
                   className={cn(
                     'border-2',
@@ -107,38 +151,24 @@ export default function LeaderboardPage() {
                     {user.name.slice(0, 1)}
                   </AvatarFallback>
                 </Avatar>
-
-                {/* Name */}
                 <div>
-                  <p
-                    className={cn(
-                      'font-bold text-gray-100',
-                      isCenter ? 'text-xl' : 'text-base'
-                    )}
-                  >
+                  <p className={cn('font-bold text-gray-100', isCenter ? 'text-xl' : 'text-base')}>
                     {user.name}
                   </p>
                   <p className="text-xs text-gray-400">{user.department}</p>
                 </div>
-
-                {/* Points */}
-                <p
-                  className={cn(
-                    'font-bold',
-                    rankConfig.color,
-                    isCenter ? 'text-2xl' : 'text-lg'
-                  )}
-                >
-                  {formatPoints(user.totalPointsEarned)}
+                <p className={cn('font-bold', rankConfig.color, isCenter ? 'text-2xl' : 'text-lg')}>
+                  {formatPoints(pts)}
                 </p>
-
-                {/* Tier badge */}
                 <Badge
                   className="text-xs font-semibold"
                   style={{ backgroundColor: tier.color + '22', color: tier.color, borderColor: tier.color + '44' }}
                 >
                   {tier.name}
                 </Badge>
+                {tab === 'weekly' && actualRank === 0 && (
+                  <span className="text-[10px] text-orange-400 font-medium">+200 MVP奖励</span>
+                )}
               </CardContent>
             </Card>
           )
@@ -155,7 +185,9 @@ export default function LeaderboardPage() {
                   <TableHead className="w-16 text-gray-400">排名</TableHead>
                   <TableHead className="text-gray-400">选手</TableHead>
                   <TableHead className="text-gray-400">部门</TableHead>
-                  <TableHead className="text-right text-gray-400">积分</TableHead>
+                  <TableHead className="text-right text-gray-400">
+                    {tab === 'weekly' ? '本周积分' : '总积分'}
+                  </TableHead>
                   <TableHead className="text-right text-gray-400">段位</TableHead>
                 </TableRow>
               </TableHeader>
@@ -164,6 +196,7 @@ export default function LeaderboardPage() {
                   const rank = i + 4
                   const tier = getTier(user.totalPointsEarned)
                   const isCurrentUser = currentUser?.id === user.id
+                  const pts = getPoints(user)
 
                   return (
                     <TableRow
@@ -197,7 +230,7 @@ export default function LeaderboardPage() {
                         {user.department}
                       </TableCell>
                       <TableCell className="text-right font-bold text-gray-200">
-                        {formatPoints(user.totalPointsEarned)}
+                        {formatPoints(pts)}
                       </TableCell>
                       <TableCell className="text-right">
                         <Badge

@@ -6,12 +6,28 @@ export const TIERS = [
 ] as const
 
 export const DIFFICULTY_CONFIG = {
-  easy: { label: '简单', color: 'text-green-400', points: '50-100' },
-  medium: { label: '中等', color: 'text-yellow-400', points: '100-300' },
-  hard: { label: '困难', color: 'text-orange-400', points: '300-500' },
-  legendary: { label: '传说', color: 'text-purple-400', points: '500-1000' },
+  easy: { label: '简单', color: 'text-green-400', points: 50 },
+  medium: { label: '中等', color: 'text-yellow-400', points: 150 },
+  hard: { label: '困难', color: 'text-orange-400', points: 350 },
+  legendary: { label: '传说', color: 'text-purple-400', points: 750 },
 } as const
+
+export const PRIORITY_CONFIG = {
+  P0: { label: 'P0 紧急', color: 'text-red-400', bg: 'bg-red-500/20 border-red-500/30' },
+  P1: { label: 'P1 重要', color: 'text-orange-400', bg: 'bg-orange-500/20 border-orange-500/30' },
+  P2: { label: 'P2 一般', color: 'text-blue-400', bg: 'bg-blue-500/20 border-blue-500/30' },
+  P3: { label: 'P3 低优', color: 'text-gray-400', bg: 'bg-gray-500/20 border-gray-500/30' },
+} as const
+
+export const ON_TIME_BONUS = 0.2 // 20% extra for on-time completion
+
+export const WEEKLY_MVP_BONUS = 200
 
 export function getTier(points: number) {
   return TIERS.slice().reverse().find(t => points >= t.minPoints) ?? TIERS[0]
+}
+
+export function getTaskPoints(difficulty: keyof typeof DIFFICULTY_CONFIG, onTime: boolean): number {
+  const base = DIFFICULTY_CONFIG[difficulty].points
+  return onTime ? Math.round(base * (1 + ON_TIME_BONUS)) : base
 }

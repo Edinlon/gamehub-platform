@@ -6,9 +6,9 @@ import {
   Gamepad2,
   LayoutDashboard,
   Trophy,
-  Target,
+  FolderKanban,
   ShoppingBag,
-  Shield,
+  Users,
   LogOut,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
@@ -19,14 +19,14 @@ import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 
 const navItems = [
-  { href: '/dashboard', label: '主页', icon: LayoutDashboard },
+  { href: '/dashboard', label: '工作台', icon: LayoutDashboard },
+  { href: '/tasks', label: '项目看板', icon: FolderKanban },
   { href: '/leaderboard', label: '排行榜', icon: Trophy },
-  { href: '/tasks', label: '任务悬赏', icon: Target },
   { href: '/shop', label: '兑换商店', icon: ShoppingBag },
 ]
 
 const adminItems = [
-  { href: '/admin', label: '管理后台', icon: Shield },
+  { href: '/admin', label: '团队总览', icon: Users },
 ]
 
 export function Sidebar() {
@@ -88,7 +88,7 @@ export function Sidebar() {
               {currentUser.name}
             </p>
             <p className="text-xs" style={{ color: tier.color }}>
-              {tier.name}
+              {tier.name} · {currentUser.points} 分
             </p>
           </div>
           <Button

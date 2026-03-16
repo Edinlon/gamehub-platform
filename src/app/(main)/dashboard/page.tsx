@@ -1,46 +1,32 @@
 'use client'
 
-import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   Trophy,
   TrendingUp,
-  TrendingDown,
   Calendar,
-  Send,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
   Zap,
+  ChevronRight,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { useTaskStore } from '@/stores/task-store'
 import { usePointsStore } from '@/stores/points-store'
-import { getTier, TIERS, DIFFICULTY_CONFIG } from '@/lib/constants'
-import { formatDate, formatPoints } from '@/lib/utils'
+import { getTier, TIERS, DIFFICULTY_CONFIG, PRIORITY_CONFIG } from '@/lib/constants'
+import { formatDate, formatPoints, cn } from '@/lib/utils'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
-import {
-  Dialog,
-  DialogTrigger,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog'
-import { Textarea } from '@/components/ui/textarea'
 
 export default function DashboardPage() {
   const router = useRouter()
   const currentUser = useAuthStore((s) => s.currentUser)
-  const { tasks, submitTask } = useTaskStore()
+  const { tasks, activities, completeTask } = useTaskStore()
   const records = usePointsStore((s) => s.records)
-  const kpiRecords = usePointsStore((s) => s.kpiRecords)
-
-  const [submitDialogOpen, setSubmitDialogOpen] = useState(false)
-  const [submitTaskId, setSubmitTaskId] = useState('')
-  const [submitNote, setSubmitNote] = useState('')
+  const refreshCurrentUser = useAuthStore((s) => s.refreshCurrentUser)
 
   if (!currentUser) {
     router.push('/login')
@@ -55,49 +41,34 @@ export default function DashboardPage() {
       100
     : 100
 
-  // Points records for current user
-  const userRecords = records
-    .filter((r) => r.userId === currentUser.id)
-    .slice(0, 8)
+  // My tasks
+  const myTasks = tasks.filter((t) => t.assigneeId === currentUser.id)
+  const todoTasks = myTasks.filter((t) => t.status === 'todo')
+  const inProgressTasks = myTasks.filter((t) => t.status === 'in_progress')
+  const doneTasks = myTasks.filter((t) => t.status === 'done')
+  const pendingTasks = [...todoTasks, ...inProgressTasks].sort((a, b) => {
+    const priorityOrder = { P0: 0, P1: 1, P2: 2, P3: 3 }
+    return priorityOrder[a.priority] - priorityOrder[b.priority]
+  })
 
-  // This month's earned points
-  const now = new Date()
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
-  const monthPoints = records
-    .filter(
-      (r) =>
-        r.userId === currentUser.id &&
-        r.amount > 0 &&
-        new Date(r.createdAt) >= monthStart
-    )
-    .reduce((sum, r) => sum + r.amount, 0)
+  // Overdue tasks
+  const today = new Date().toISOString().split('T')[0]
+  const overdueTasks = pendingTasks.filter(t => t.deadline < today)
 
-  // User's tasks
-  const myTasks = tasks.filter((t) => t.claimedBy === currentUser.id)
-  const inProgressTasks = myTasks.filter(
-    (t) => t.status === 'claimed' || t.status === 'rejected'
-  )
-  const submittedTasks = myTasks.filter((t) => t.status === 'submitted')
-  const completedTasks = myTasks.filter((t) => t.status === 'approved')
+  // Recent activity (all team)
+  const recentActivities = activities.slice(0, 8)
 
-  // KPI for current user
-  const userKPIs = kpiRecords.filter((k) => k.userId === currentUser.id)
-
-  const handleSubmit = () => {
-    if (submitTaskId && submitNote.trim()) {
-      submitTask(submitTaskId, submitNote.trim())
-      setSubmitDialogOpen(false)
-      setSubmitNote('')
-      setSubmitTaskId('')
-    }
+  const handleComplete = (taskId: string) => {
+    const result = completeTask(taskId)
+    refreshCurrentUser()
+    // Points record is handled by the store
   }
 
   return (
     <div className="space-y-6">
-      {/* Header Overview */}
+      {/* Header: User info + Points + Tier */}
       <div className="rounded-xl border border-gray-800 bg-gray-900/60 p-6">
         <div className="flex flex-wrap items-center gap-6">
-          {/* User info */}
           <div className="flex items-center gap-4">
             <Avatar className="h-14 w-14">
               <AvatarFallback className="bg-gray-700 text-lg font-bold">
@@ -106,7 +77,7 @@ export default function DashboardPage() {
             </Avatar>
             <div>
               <h2 className="text-xl font-bold text-gray-100">
-                {currentUser.name}
+                {currentUser.name} 的工作台
               </h2>
               <p className="text-sm text-gray-400">{currentUser.department}</p>
             </div>
@@ -131,7 +102,6 @@ export default function DashboardPage() {
                 {tier.name}
               </span>
             </div>
-            {/* Tier progress bar */}
             <div className="flex items-center gap-2">
               <div className="flex-1 h-2 rounded-full bg-gray-800 overflow-hidden">
                 <div
@@ -150,267 +120,174 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Monthly points */}
-          <div className="text-center px-6 py-3 rounded-lg bg-gray-800/50 border border-gray-700/50">
-            <div className="flex items-center gap-1 text-2xl font-bold text-green-400">
-              <TrendingUp className="h-5 w-5" />
-              {formatPoints(monthPoints)}
+          {/* Stats cards */}
+          <div className="flex gap-3">
+            <div className="text-center px-4 py-2 rounded-lg bg-gray-800/50 border border-gray-700/50">
+              <div className="text-2xl font-bold text-green-400">
+                {formatPoints(currentUser.weeklyPoints)}
+              </div>
+              <p className="text-xs text-gray-500 mt-0.5">本周积分</p>
             </div>
-            <p className="text-xs text-gray-500 mt-1">本月获得</p>
+            <div className="text-center px-4 py-2 rounded-lg bg-gray-800/50 border border-gray-700/50">
+              <div className="text-2xl font-bold text-blue-400">{pendingTasks.length}</div>
+              <p className="text-xs text-gray-500 mt-0.5">待办任务</p>
+            </div>
+            <div className="text-center px-4 py-2 rounded-lg bg-gray-800/50 border border-gray-700/50">
+              <div className="text-2xl font-bold text-purple-400">{doneTasks.length}</div>
+              <p className="text-xs text-gray-500 mt-0.5">已完成</p>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* KPI Dashboard */}
-        <Card className="bg-gray-900/60 border-gray-800">
-          <CardHeader>
-            <CardTitle className="text-gray-200 flex items-center gap-2">
-              <Zap className="h-4 w-4 text-yellow-400" />
-              KPI 完成度
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {userKPIs.length > 0 ? (
-              <div className="grid grid-cols-2 gap-4">
-                {userKPIs.map((kpi) => (
-                  <div key={kpi.id} className="flex flex-col items-center gap-2">
-                    {/* CSS circular progress */}
-                    <div className="relative h-20 w-20">
-                      <svg className="h-20 w-20 -rotate-90" viewBox="0 0 80 80">
-                        <circle
-                          cx="40"
-                          cy="40"
-                          r="34"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="6"
-                          className="text-gray-800"
-                        />
-                        <circle
-                          cx="40"
-                          cy="40"
-                          r="34"
-                          fill="none"
-                          stroke="url(#kpiGrad)"
-                          strokeWidth="6"
-                          strokeLinecap="round"
-                          strokeDasharray={`${(kpi.score / 100) * 213.6} 213.6`}
-                        />
-                        <defs>
-                          <linearGradient id="kpiGrad" x1="0" y1="0" x2="1" y2="1">
-                            <stop offset="0%" stopColor="#a855f7" />
-                            <stop offset="100%" stopColor="#06b6d4" />
-                          </linearGradient>
-                        </defs>
-                      </svg>
-                      <span className="absolute inset-0 flex items-center justify-center text-sm font-bold text-gray-200">
-                        {kpi.score}%
-                      </span>
-                    </div>
-                    <span className="text-xs text-gray-400 text-center">
-                      {kpi.metric}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center py-8 text-gray-500">
-                <Zap className="h-8 w-8 mb-2 opacity-30" />
-                <p className="text-sm">暂无 KPI 记录</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+      {/* Overdue warning */}
+      {overdueTasks.length > 0 && (
+        <div className="flex items-center gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3">
+          <AlertTriangle className="h-5 w-5 text-red-400 shrink-0" />
+          <p className="text-sm text-red-300">
+            你有 <span className="font-bold">{overdueTasks.length}</span> 个任务已逾期，请尽快处理
+          </p>
+        </div>
+      )}
 
-        {/* Points History */}
-        <Card className="bg-gray-900/60 border-gray-800">
-          <CardHeader>
-            <CardTitle className="text-gray-200 flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-cyan-400" />
-              最近积分变动
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {userRecords.length > 0 ? (
-              <div className="space-y-3">
-                {userRecords.map((record) => (
-                  <div
-                    key={record.id}
-                    className="flex items-center justify-between py-2 border-b border-gray-800 last:border-0"
-                  >
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-gray-300 truncate">
-                        {record.reason}
-                      </p>
-                      <p className="text-xs text-gray-500">
-                        {formatDate(record.createdAt)}
-                      </p>
-                    </div>
-                    <span
-                      className={`text-sm font-bold ml-3 ${
-                        record.amount > 0 ? 'text-green-400' : 'text-red-400'
-                      }`}
-                    >
-                      {record.amount > 0 ? '+' : ''}
-                      {record.amount}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center py-8 text-gray-500">
-                <TrendingDown className="h-8 w-8 mb-2 opacity-30" />
-                <p className="text-sm">暂无积分记录</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* My Tasks */}
-      <Card className="bg-gray-900/60 border-gray-800">
-        <CardHeader>
-          <CardTitle className="text-gray-200 flex items-center gap-2">
-            <Calendar className="h-4 w-4 text-purple-400" />
-            我的任务
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Tabs defaultValue={0}>
-            <TabsList className="bg-gray-800/60 border border-gray-700/50">
-              <TabsTrigger value={0}>进行中 ({inProgressTasks.length})</TabsTrigger>
-              <TabsTrigger value={1}>已提交 ({submittedTasks.length})</TabsTrigger>
-              <TabsTrigger value={2}>已完成 ({completedTasks.length})</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value={0}>
-              <TaskList
-                tasks={inProgressTasks}
-                showSubmit
-                onSubmit={(id) => {
-                  setSubmitTaskId(id)
-                  setSubmitNote('')
-                  setSubmitDialogOpen(true)
-                }}
-              />
-            </TabsContent>
-            <TabsContent value={1}>
-              <TaskList tasks={submittedTasks} />
-            </TabsContent>
-            <TabsContent value={2}>
-              <TaskList tasks={completedTasks} />
-            </TabsContent>
-          </Tabs>
-        </CardContent>
-      </Card>
-
-      {/* Submit Dialog */}
-      <Dialog open={submitDialogOpen} onOpenChange={setSubmitDialogOpen}>
-        <DialogContent className="bg-gray-900 border-gray-700">
-          <DialogHeader>
-            <DialogTitle className="text-gray-200">提交任务</DialogTitle>
-            <DialogDescription className="text-gray-400">
-              请填写完成说明，提交后等待管理员审核
-            </DialogDescription>
-          </DialogHeader>
-          <Textarea
-            className="bg-gray-800/50 border-gray-700 text-gray-200 placeholder:text-gray-500 min-h-[100px]"
-            placeholder="请描述你的完成情况..."
-            value={submitNote}
-            onChange={(e) => setSubmitNote(e.target.value)}
-          />
-          <DialogFooter>
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* My tasks — takes 2 columns */}
+        <div className="lg:col-span-2 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-semibold text-gray-100 flex items-center gap-2">
+              <Calendar className="h-5 w-5 text-purple-400" />
+              我的待办
+            </h3>
             <Button
-              variant="outline"
-              className="border-gray-700 text-gray-300"
-              onClick={() => setSubmitDialogOpen(false)}
+              variant="ghost"
+              size="sm"
+              className="text-gray-400 hover:text-gray-200"
+              onClick={() => router.push('/tasks')}
             >
-              取消
+              查看全部 <ChevronRight className="h-4 w-4 ml-1" />
             </Button>
-            <Button
-              className="bg-gradient-to-r from-purple-600 to-cyan-600 text-white border-0"
-              onClick={handleSubmit}
-              disabled={!submitNote.trim()}
-            >
-              <Send className="h-4 w-4 mr-1" />
-              提交
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
-  )
-}
-
-function TaskList({
-  tasks,
-  showSubmit,
-  onSubmit,
-}: {
-  tasks: import('@/lib/types').Task[]
-  showSubmit?: boolean
-  onSubmit?: (id: string) => void
-}) {
-  if (tasks.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-8 text-gray-500">
-        <Calendar className="h-8 w-8 mb-2 opacity-30" />
-        <p className="text-sm">暂无任务</p>
-      </div>
-    )
-  }
-
-  return (
-    <div className="mt-3 space-y-3">
-      {tasks.map((task) => {
-        const diff = DIFFICULTY_CONFIG[task.difficulty]
-        return (
-          <div
-            key={task.id}
-            className="rounded-lg border border-gray-700/50 bg-gray-800/40 p-4"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1">
-                  <h4 className="text-sm font-medium text-gray-200 truncate">
-                    {task.title}
-                  </h4>
-                  <span
-                    className={`text-xs font-medium ${diff.color}`}
-                  >
-                    {diff.label}
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 text-xs text-gray-500">
-                  <span className="text-yellow-400 font-medium">
-                    +{task.points} 积分
-                  </span>
-                  <span>截止 {formatDate(task.deadline)}</span>
-                  {task.status === 'rejected' && (
-                    <span className="text-red-400">已退回</span>
-                  )}
-                </div>
-                {task.reviewNote && task.status === 'rejected' && (
-                  <p className="mt-1.5 text-xs text-red-400/80 bg-red-500/10 rounded px-2 py-1">
-                    退回原因：{task.reviewNote}
-                  </p>
-                )}
-              </div>
-              {showSubmit && (
-                <Button
-                  size="sm"
-                  className="bg-purple-600/80 hover:bg-purple-600 text-white border-0 shrink-0"
-                  onClick={() => onSubmit?.(task.id)}
-                >
-                  <Send className="h-3 w-3 mr-1" />
-                  提交
-                </Button>
-              )}
-            </div>
           </div>
-        )
-      })}
+
+          {pendingTasks.length === 0 ? (
+            <Card className="bg-gray-900/60 border-gray-800">
+              <CardContent className="flex flex-col items-center justify-center py-12 text-gray-500">
+                <CheckCircle2 className="h-10 w-10 mb-3 opacity-30" />
+                <p className="text-sm">太棒了，所有任务都完成了！</p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-2">
+              {pendingTasks.slice(0, 8).map((task) => {
+                const diff = DIFFICULTY_CONFIG[task.difficulty]
+                const pri = PRIORITY_CONFIG[task.priority]
+                const isOverdue = task.deadline < today
+                return (
+                  <div
+                    key={task.id}
+                    className={cn(
+                      'rounded-lg border bg-gray-900/60 p-4 transition-colors hover:bg-gray-800/60',
+                      isOverdue ? 'border-red-500/30' : 'border-gray-800'
+                    )}
+                  >
+                    <div className="flex items-center gap-3">
+                      {/* Status indicator */}
+                      <div className={cn(
+                        'h-2 w-2 rounded-full shrink-0',
+                        task.status === 'in_progress' ? 'bg-blue-400' : 'bg-gray-600'
+                      )} />
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <h4 className="text-sm font-medium text-gray-200 truncate">
+                            {task.title}
+                          </h4>
+                          <Badge className={cn('text-[10px] border shrink-0', pri.bg, pri.color)}>
+                            {task.priority}
+                          </Badge>
+                          <span className={cn('text-xs font-medium shrink-0', diff.color)}>
+                            {diff.label}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 text-xs text-gray-500">
+                          <span className="text-yellow-400 font-medium">
+                            +{diff.points} 分
+                          </span>
+                          <span className={cn('flex items-center gap-1', isOverdue && 'text-red-400')}>
+                            <Clock className="h-3 w-3" />
+                            {isOverdue ? '已逾期 · ' : ''}
+                            {formatDate(task.deadline)}
+                          </span>
+                          {task.status === 'in_progress' && (
+                            <span className="text-blue-400">进行中</span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Complete button */}
+                      <Button
+                        size="sm"
+                        className="bg-green-600/80 hover:bg-green-600 text-white border-0 shrink-0"
+                        onClick={() => handleComplete(task.id)}
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                        完成
+                      </Button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Right column: Activity feed */}
+        <div className="space-y-4">
+          <h3 className="text-lg font-semibold text-gray-100 flex items-center gap-2">
+            <Zap className="h-5 w-5 text-yellow-400" />
+            团队动态
+          </h3>
+          <Card className="bg-gray-900/60 border-gray-800">
+            <CardContent className="p-4">
+              {recentActivities.length === 0 ? (
+                <p className="text-sm text-gray-500 text-center py-8">暂无动态</p>
+              ) : (
+                <div className="space-y-4">
+                  {recentActivities.map((activity) => (
+                    <div key={activity.id} className="flex items-start gap-3">
+                      <Avatar className="h-7 w-7 mt-0.5">
+                        <AvatarFallback className="bg-gray-700 text-[10px]">
+                          {activity.userName.slice(0, 1)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm text-gray-300">
+                          <span className="font-medium text-gray-200">
+                            {activity.userName}
+                          </span>
+                          {' '}{activity.action}{' '}
+                          <span className="text-gray-400">
+                            「{activity.targetTitle}」
+                          </span>
+                        </p>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <span className="text-xs text-gray-500">
+                            {formatDate(activity.createdAt)}
+                          </span>
+                          {activity.points && (
+                            <span className="text-xs text-green-400 font-medium">
+                              +{activity.points} 分
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   )
 }
