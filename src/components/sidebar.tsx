@@ -29,7 +29,7 @@ const adminItems = [
   { href: '/admin', label: '团队总览', icon: Users },
 ]
 
-export function Sidebar() {
+export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
   const pathname = usePathname()
   const router = useRouter()
   const { currentUser, logout } = useAuthStore()
@@ -59,6 +59,7 @@ export function Sidebar() {
             <Link
               key={item.href}
               href={item.href}
+              onClick={onNavigate}
               className={cn(
                 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
                 isActive
@@ -96,8 +97,8 @@ export function Sidebar() {
             size="icon"
             className="h-8 w-8 text-gray-500 hover:text-gray-300"
             onClick={() => {
+              logout()
               router.push('/login')
-              setTimeout(() => logout(), 100)
             }}
           >
             <LogOut className="h-4 w-4" />

@@ -65,6 +65,7 @@ export default function ShopPage() {
   const [selectedItem, setSelectedItem] = useState<ShopItem | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [successMsg, setSuccessMsg] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'physical' | 'virtual'>('all')
 
   if (!currentUser) return null
 
@@ -96,10 +97,10 @@ export default function ShopPage() {
     }
   }
 
-  const activeItems = items.filter(i => i.isActive)
+  const activeItems = items.filter(i => i.isActive && (categoryFilter === 'all' || i.category === categoryFilter))
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-in-up">
       {/* Points Balance Header */}
       <div
         className={cn(
@@ -152,7 +153,26 @@ export default function ShopPage() {
 
         {/* Tab 1: Items Grid */}
         <TabsContent value="items">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mt-4">
+          {/* Category filter */}
+          <div className="flex items-center gap-2 mt-4 mb-4">
+            {(['all', 'physical', 'virtual'] as const).map(cat => (
+              <button
+                key={cat}
+                className={cn(
+                  'px-4 py-1.5 text-xs font-medium rounded-full border transition-colors',
+                  categoryFilter === cat
+                    ? cat === 'physical' ? 'bg-blue-500/20 border-blue-500/40 text-blue-300'
+                      : cat === 'virtual' ? 'bg-purple-500/20 border-purple-500/40 text-purple-300'
+                      : 'bg-gray-700 border-gray-600 text-white'
+                    : 'bg-gray-800/50 border-gray-700 text-gray-400 hover:border-gray-600'
+                )}
+                onClick={() => setCategoryFilter(cat)}
+              >
+                {cat === 'all' ? '全部' : cat === 'physical' ? '实物商品' : '虚拟商品'}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {activeItems.map(item => {
               const Icon = itemIcons[item.id] || Gift
               const gradient = itemGradients[item.id] || 'from-gray-600/40 to-gray-500/40'

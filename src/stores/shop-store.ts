@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { ShopItem, RedeemRecord } from '@/lib/types'
+import { ShopItem, RedeemRecord, RedeemStatus } from '@/lib/types'
 import { mockShopItems } from '@/mock/shop-items'
 
 interface ShopState {
@@ -8,6 +8,7 @@ interface ShopState {
   redeemItem: (userId: string, item: ShopItem) => boolean
   addItem: (item: ShopItem) => void
   updateItem: (itemId: string, updates: Partial<ShopItem>) => void
+  updateRedeemStatus: (recordId: string, status: RedeemStatus) => void
 }
 
 export const useShopStore = create<ShopState>((set) => ({
@@ -33,5 +34,8 @@ export const useShopStore = create<ShopState>((set) => ({
   addItem: (item) => set(state => ({ items: [...state.items, item] })),
   updateItem: (itemId, updates) => set(state => ({
     items: state.items.map(i => i.id === itemId ? { ...i, ...updates } : i)
+  })),
+  updateRedeemStatus: (recordId, status) => set(state => ({
+    redeemRecords: state.redeemRecords.map(r => r.id === recordId ? { ...r, status } : r)
   })),
 }))

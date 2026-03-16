@@ -4,7 +4,6 @@ import { useMemo, useState } from 'react'
 import { useTaskStore } from '@/stores/task-store'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePointsStore } from '@/stores/points-store'
-import { mockUsers } from '@/mock/users'
 import { DIFFICULTY_CONFIG, PRIORITY_CONFIG } from '@/lib/constants'
 import { formatDate, formatPoints, cn } from '@/lib/utils'
 import { Task, TaskDifficulty, TaskPriority } from '@/lib/types'
@@ -40,13 +39,16 @@ import {
   FolderKanban,
   Plus,
   Coins,
+  PieChart,
 } from 'lucide-react'
+import { TeamPointsBar, TaskStatusDonut, ProjectProgressBars } from '@/components/admin-analytics'
 
 export default function AdminPage() {
   const { tasks, projects, activities, addTask } = useTaskStore()
   const currentUser = useAuthStore((s) => s.currentUser)
   const { addRecord } = usePointsStore()
   const updateUserPoints = useAuthStore(s => s.updateUserPoints)
+  const users = useAuthStore(s => s.users)
 
   const [adjustOpen, setAdjustOpen] = useState(false)
   const [adjustUser, setAdjustUser] = useState('')
@@ -62,7 +64,7 @@ export default function AdminPage() {
   const [taskDeadline, setTaskDeadline] = useState('')
   const [taskProjectId, setTaskProjectId] = useState('')
 
-  const employees = mockUsers.filter(u => u.role === 'employee')
+  const employees = users.filter(u => u.role === 'employee')
   const today = new Date().toISOString().split('T')[0]
 
   // Project stats
@@ -322,6 +324,45 @@ export default function AdminPage() {
         </Card>
       </div>
 
+      {/* Data Analytics Section */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="bg-gray-900/60 border-gray-800">
+          <CardHeader>
+            <CardTitle className="text-gray-200 flex items-center gap-2">
+              <BarChart3 className="h-5 w-5 text-indigo-400" />
+              团队积分分布
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <TeamPointsBar users={users} />
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gray-900/60 border-gray-800">
+          <CardHeader>
+            <CardTitle className="text-gray-200 flex items-center gap-2">
+              <PieChart className="h-5 w-5 text-green-400" />
+              任务完成率
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex justify-center">
+            <TaskStatusDonut tasks={tasks} />
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="bg-gray-900/60 border-gray-800">
+        <CardHeader>
+          <CardTitle className="text-gray-200 flex items-center gap-2">
+            <FolderKanban className="h-5 w-5 text-cyan-400" />
+            项目进度对比
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ProjectProgressBars projects={projects} tasks={tasks} />
+        </CardContent>
+      </Card>
+
       {/* Adjust Points Dialog */}
       <Dialog open={adjustOpen} onOpenChange={setAdjustOpen}>
         <DialogContent className="bg-gray-900 border-white/10 text-gray-100">
@@ -392,7 +433,7 @@ export default function AdminPage() {
               </div>
               <div className="space-y-2">
                 <Label>所属项目</Label>
-                <Select value={taskProjectId} onValueChange={v => v && setTaskProjectId(v)}>
+                <Select value={taskProjectId} onValueChange={v => setTaskProjectId(!v || v === 'none' ? '' : v)}>
                   <SelectTrigger className="bg-gray-800 border-white/10">
                     <SelectValue placeholder="无" />
                   </SelectTrigger>

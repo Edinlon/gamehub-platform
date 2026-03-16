@@ -14,12 +14,17 @@ import {
 import { useAuthStore } from '@/stores/auth-store'
 import { useTaskStore } from '@/stores/task-store'
 import { usePointsStore } from '@/stores/points-store'
+import { mockKpiRecords } from '@/mock/kpi'
 import { getTier, TIERS, DIFFICULTY_CONFIG, PRIORITY_CONFIG } from '@/lib/constants'
 import { formatDate, formatPoints, cn } from '@/lib/utils'
+import { showPointsToast } from '@/components/points-toast'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { KpiRingChart } from '@/components/kpi-ring-chart'
+import { ContributionHeatmap } from '@/components/contribution-heatmap'
+import { PointsTrendChart } from '@/components/points-trend-chart'
 
 export default function DashboardPage() {
   const router = useRouter()
@@ -59,15 +64,18 @@ export default function DashboardPage() {
   const recentActivities = activities.slice(0, 8)
 
   const handleComplete = (taskId: string) => {
+    const task = tasks.find(t => t.id === taskId)
     const result = completeTask(taskId)
     refreshCurrentUser()
-    // Points record is handled by the store
+    if (result && task) {
+      showPointsToast(result.points, result.onTime, task.title)
+    }
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-in-up">
       {/* Header: User info + Points + Tier */}
-      <div className="rounded-xl border border-gray-800 bg-gray-900/60 p-6">
+      <div className="rounded-xl border border-gray-800 bg-gray-900/60 p-6 card-hover">
         <div className="flex flex-wrap items-center gap-6">
           <div className="flex items-center gap-4">
             <Avatar className="h-14 w-14">
@@ -226,7 +234,7 @@ export default function DashboardPage() {
                       {/* Complete button */}
                       <Button
                         size="sm"
-                        className="bg-green-600/80 hover:bg-green-600 text-white border-0 shrink-0"
+                        className="bg-green-600/80 hover:bg-green-600 text-white border-0 shrink-0 btn-press"
                         onClick={() => handleComplete(task.id)}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
@@ -287,6 +295,50 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
         </div>
+      </div>
+
+      {/* KPI Ring Charts */}
+      <Card className="bg-gray-900/60 border-gray-800">
+        <CardHeader>
+          <CardTitle className="text-gray-200 flex items-center gap-2">
+            <Trophy className="h-5 w-5 text-yellow-400" />
+            KPI 完成度
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <KpiRingChart records={mockKpiRecords.filter(r => r.userId === currentUser.id)} />
+        </CardContent>
+      </Card>
+
+      {/* Points Trend + Contribution Heatmap */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="bg-gray-900/60 border-gray-800">
+          <CardHeader>
+            <CardTitle className="text-gray-200 flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-purple-400" />
+              积分趋势（近 7 天）
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <PointsTrendChart records={records} userId={currentUser.id} />
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gray-900/60 border-gray-800">
+          <CardHeader>
+            <CardTitle className="text-gray-200 flex items-center gap-2">
+              <Calendar className="h-5 w-5 text-green-400" />
+              贡献热力图
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ContributionHeatmap
+              activities={activities}
+              pointsRecords={records}
+              userId={currentUser.id}
+            />
+          </CardContent>
+        </Card>
       </div>
     </div>
   )

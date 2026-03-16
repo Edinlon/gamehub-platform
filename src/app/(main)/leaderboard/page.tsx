@@ -1,14 +1,14 @@
 'use client'
 
-import { useState } from 'react'
-import { mockUsers } from '@/mock/users'
+import { useState, useEffect, useRef } from 'react'
 import { useAuthStore } from '@/stores/auth-store'
-import { getTier } from '@/lib/constants'
+import { usePointsStore } from '@/stores/points-store'
+import { getTier, WEEKLY_MVP_BONUS } from '@/lib/constants'
 import { formatPoints, cn } from '@/lib/utils'
 import { Card, CardContent } from '@/components/ui/card'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
-import { Trophy, Crown, Medal, Flame, Calendar } from 'lucide-react'
+import { Trophy, Crown, Medal, Flame, Calendar, Filter } from 'lucide-react'
 import {
   Table,
   TableBody,
@@ -28,11 +28,43 @@ type TabType = 'weekly' | 'total'
 
 export default function LeaderboardPage() {
   const currentUser = useAuthStore((s) => s.currentUser)
+  const users = useAuthStore((s) => s.users)
+  const updateUserPoints = useAuthStore((s) => s.updateUserPoints)
+  const { records, addRecord } = usePointsStore()
   const [tab, setTab] = useState<TabType>('weekly')
+  const [deptFilter, setDeptFilter] = useState<string>('all')
+  const mvpAwardedRef = useRef(false)
 
-  const employees = mockUsers.filter((u) => u.role === 'employee')
+  const allEmployees = users.filter((u) => u.role === 'employee')
+  const departments = [...new Set(allEmployees.map(u => u.department))]
+  const employees = deptFilter === 'all' ? allEmployees : allEmployees.filter(u => u.department === deptFilter)
 
   const weeklyRanked = [...employees].sort((a, b) => b.weeklyPoints - a.weeklyPoints)
+  const allWeeklyRanked = [...allEmployees].sort((a, b) => b.weeklyPoints - a.weeklyPoints)
+
+  // Award WEEKLY_MVP_BONUS to the weekly #1 player if not already awarded
+  useEffect(() => {
+    if (mvpAwardedRef.current) return
+    const mvpUser = allWeeklyRanked[0]
+    if (!mvpUser || mvpUser.weeklyPoints === 0) return
+    // Check if MVP bonus already awarded this session
+    const alreadyAwarded = records.some(
+      r => r.userId === mvpUser.id && r.reason === '周排行 MVP 奖励'
+    )
+    if (alreadyAwarded) {
+      mvpAwardedRef.current = true
+      return
+    }
+    mvpAwardedRef.current = true
+    updateUserPoints(mvpUser.id, WEEKLY_MVP_BONUS)
+    addRecord({
+      id: `pr-mvp-${Date.now()}`,
+      userId: mvpUser.id,
+      amount: WEEKLY_MVP_BONUS,
+      reason: '周排行 MVP 奖励',
+      createdAt: new Date().toISOString(),
+    })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const totalRanked = [...employees].sort((a, b) => b.totalPointsEarned - a.totalPointsEarned)
 
   const rankedUsers = tab === 'weekly' ? weeklyRanked : totalRanked
@@ -49,7 +81,7 @@ export default function LeaderboardPage() {
     : 0
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 animate-fade-in-up">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -67,6 +99,24 @@ export default function LeaderboardPage() {
           </div>
         </div>
 
+        <div className="flex items-center gap-3">
+        {/* Department filter */}
+        <div className="flex items-center gap-2">
+          <Filter className="h-4 w-4 text-gray-500" />
+          <div className="flex rounded-lg border border-gray-700 bg-gray-800/50 p-0.5">
+            <button
+              className={cn('px-3 py-1.5 text-xs font-medium rounded-md transition-colors', deptFilter === 'all' ? 'bg-gray-700 text-white' : 'text-gray-400 hover:text-gray-200')}
+              onClick={() => setDeptFilter('all')}
+            >全部</button>
+            {departments.map(dept => (
+              <button
+                key={dept}
+                className={cn('px-3 py-1.5 text-xs font-medium rounded-md transition-colors', deptFilter === dept ? 'bg-gray-700 text-white' : 'text-gray-400 hover:text-gray-200')}
+                onClick={() => setDeptFilter(dept)}
+              >{dept}</button>
+            ))}
+          </div>
+        </div>
         {/* Tab toggle */}
         <div className="flex rounded-lg border border-gray-700 bg-gray-800/50 p-0.5">
           <button
@@ -89,6 +139,7 @@ export default function LeaderboardPage() {
             <Calendar className="h-4 w-4" />
             总排行
           </button>
+        </div>
         </div>
       </div>
 
@@ -121,7 +172,7 @@ export default function LeaderboardPage() {
             <Card
               key={user.id}
               className={cn(
-                'relative border bg-gradient-to-b text-center',
+                'relative border bg-gradient-to-b text-center card-hover',
                 rankConfig.bg,
                 rankConfig.border,
                 isCenter ? 'py-8' : 'py-6',

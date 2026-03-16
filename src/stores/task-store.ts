@@ -4,7 +4,8 @@ import { mockTasks } from '@/mock/tasks'
 import { mockProjects } from '@/mock/projects'
 import { mockActivities } from '@/mock/activities'
 import { getTaskPoints } from '@/lib/constants'
-import { mockUsers } from '@/mock/users'
+import { useAuthStore } from '@/stores/auth-store'
+import { usePointsStore } from '@/stores/points-store'
 
 interface TaskState {
   tasks: Task[]
@@ -40,7 +41,8 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   startTask: (taskId) => {
     const task = get().tasks.find(t => t.id === taskId)
     if (!task) return
-    const user = mockUsers.find(u => u.id === task.assigneeId)
+    const users = useAuthStore.getState().users
+    const user = users.find(u => u.id === task.assigneeId)
     set(state => ({
       tasks: state.tasks.map(t => t.id === taskId ? { ...t, status: 'in_progress' as const } : t),
       activities: [{
@@ -62,14 +64,20 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     const deadline = new Date(task.deadline + 'T23:59:59')
     const onTime = now <= deadline
     const points = getTaskPoints(task.difficulty, onTime)
-    const user = mockUsers.find(u => u.id === task.assigneeId)
+    const users = useAuthStore.getState().users
+    const user = users.find(u => u.id === task.assigneeId)
 
-    // Update user points directly in mock
-    if (user) {
-      user.points += points
-      user.totalPointsEarned += points
-      user.weeklyPoints += points
-    }
+    // Update user points via auth store (no direct mutation)
+    useAuthStore.getState().updateUserPoints(task.assigneeId, points)
+
+    // Add points record to points store
+    usePointsStore.getState().addRecord({
+      id: `pr-${Date.now()}`,
+      userId: task.assigneeId,
+      amount: points,
+      reason: `完成任务「${task.title}」${onTime ? '（按时完成+20%）' : ''}`,
+      createdAt: now.toISOString(),
+    })
 
     set(state => ({
       tasks: state.tasks.map(t => t.id === taskId ? {

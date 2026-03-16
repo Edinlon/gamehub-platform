@@ -13,26 +13,27 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   currentUser: null,
-  users: mockUsers,
+  users: mockUsers.map(u => ({ ...u })),
   login: (username, password) => {
-    const user = mockUsers.find(u => u.name === username && u.password === password)
+    const users = get().users
+    const user = users.find(u => u.name === username && u.password === password)
     if (user) { set({ currentUser: { ...user } }); return true }
     return false
   },
   logout: () => set({ currentUser: null }),
   updateUserPoints: (userId, amount) => {
-    const user = mockUsers.find(u => u.id === userId)
-    if (user) {
-      user.points += amount
-      if (amount > 0) {
-        user.totalPointsEarned += amount
-        user.weeklyPoints += amount
-      }
-    }
     set(state => {
-      if (state.currentUser?.id === userId) {
+      const updatedUsers = state.users.map(u => {
+        if (u.id !== userId) return u
         return {
-          currentUser: {
+          ...u,
+          points: u.points + amount,
+          totalPointsEarned: amount > 0 ? u.totalPointsEarned + amount : u.totalPointsEarned,
+          weeklyPoints: amount > 0 ? u.weeklyPoints + amount : u.weeklyPoints,
+        }
+      })
+      const updatedCurrent = state.currentUser?.id === userId
+        ? {
             ...state.currentUser,
             points: state.currentUser.points + amount,
             totalPointsEarned: amount > 0
@@ -41,16 +42,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             weeklyPoints: amount > 0
               ? state.currentUser.weeklyPoints + amount
               : state.currentUser.weeklyPoints,
-          },
-        }
-      }
-      return state
+          }
+        : state.currentUser
+      return { users: updatedUsers, currentUser: updatedCurrent }
     })
   },
   refreshCurrentUser: () => {
-    const current = get().currentUser
-    if (!current) return
-    const user = mockUsers.find(u => u.id === current.id)
+    const state = get()
+    if (!state.currentUser) return
+    const user = state.users.find(u => u.id === state.currentUser!.id)
     if (user) set({ currentUser: { ...user } })
   },
 }))

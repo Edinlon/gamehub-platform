@@ -82,3 +82,16 @@ export interface RedeemRecord {
   status: RedeemStatus
   createdAt: string
 }
+
+export interface KpiRecord {
+  id: string
+  userId: string
+  title: string
+  target: number
+  current: number
+  unit: string
+  period: string // e.g. '2026-Q1'
+  score: number
+  pointsAwarded: number
+  createdAt: string
+}
